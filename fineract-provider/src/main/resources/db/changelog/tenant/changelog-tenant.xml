@@ -162,4 +162,5 @@
     <include file="parts/0140_trial_balance_with_asset_transfer_update.xml" relativeToChangelogFile="true" />
     <include file="parts/0141_add_configuration_repayment_steps_in_working_days.xml" relativeToChangelogFile="true" />
     <include file="parts/0142_add_configuration_down_payment_spread_remaining_principal.xml" relativeToChangelogFile="true" />
+    <include file="parts/0143_add_configuration_even_installment_rounding.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

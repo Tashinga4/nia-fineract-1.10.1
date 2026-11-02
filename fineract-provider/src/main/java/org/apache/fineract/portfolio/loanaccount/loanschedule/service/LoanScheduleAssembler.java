@@ -464,7 +464,8 @@ public class LoanScheduleAssembler {
         final WorkingDays workingDays = this.workingDaysRepository.findOne();
         HolidayDetailDTO detailDTO = new HolidayDetailDTO(isHolidayEnabled, holidays, workingDays, false, false,
                 this.configurationDomainService.isRepaymentStepsInWorkingDaysEnabled(),
-                this.configurationDomainService.isDownPaymentSpreadRemainingPrincipalEnabled());
+                this.configurationDomainService.isDownPaymentSpreadRemainingPrincipalEnabled(),
+                this.configurationDomainService.isEvenInstallmentRoundingEnabled());
         final boolean isInterestToBeRecoveredFirstWhenGreaterThanEMI = this.configurationDomainService
                 .isInterestToBeRecoveredFirstWhenGreaterThanEMI();
         final boolean isPrincipalCompoundingDisabledForOverdueLoans = this.configurationDomainService

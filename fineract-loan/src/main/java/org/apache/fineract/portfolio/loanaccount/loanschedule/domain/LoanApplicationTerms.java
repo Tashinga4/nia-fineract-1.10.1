@@ -883,7 +883,14 @@ public final class LoanApplicationTerms {
 
             }
 
-            if (this.installmentAmountInMultiplesOf != null && isDownPaymentSpreadOverRemainingInstallments()
+            final Money evenlyRoundedPrincipal = this.installmentAmountInMultiplesOf != null && isEvenInstallmentRounding()
+                    && interestForThisInstallment != null && principalPerPeriod.isGreaterThanZero()
+                            ? roundInstallmentEvenly(periodNumber, interestForThisInstallment, principalToSpread,
+                                    totalRepaymentsWithCapitalPayment)
+                            : null;
+            if (evenlyRoundedPrincipal != null) {
+                principalPerPeriod = evenlyRoundedPrincipal;
+            } else if (this.installmentAmountInMultiplesOf != null && isDownPaymentSpreadOverRemainingInstallments()
                     && interestForThisInstallment != null && principalPerPeriod.isGreaterThanZero()) {
                 principalPerPeriod = roundInstallmentKeepingRepaymentCount(principalPerPeriod, interestForThisInstallment,
                         principalToSpread, totalRepaymentsWithCapitalPayment);
@@ -926,6 +933,59 @@ public final class LoanApplicationTerms {
             principalToSpread = principalToSpread.minus(this.downPaymentAmount);
         }
         return principalToSpread;
+    }
+
+    /**
+     * Rounds the running total of the installments instead of each installment on its own, so the rounding is shared
+     * out over the schedule: installment k is round(k x exact) - round((k - 1) x exact), where "exact" is the whole
+     * multiples of the total (principal + interest) divided by the number of installments. With 12.50 due per
+     * installment this gives 13, 12, 13, 12 ... instead of 13 x 7 and a short last one. Installments differ by at most
+     * one multiple; if the total is not a whole multiple, the cents stay on the last installment (e.g. 74 x 19 and
+     * 74.80); the total is unchanged.
+     *
+     * Only for a plain flat-interest schedule (equal principal shares, no principal grace or moratorium, no multiple
+     * disbursements, nothing accounted yet by a partial regeneration). Returns null when that does not hold, or when a
+     * tiny installment would come out as zero or pay off the loan early; the caller then rounds as before.
+     */
+    private Money roundInstallmentEvenly(final int periodNumber, final Money interestForThisInstallment, final Money principalToSpread,
+            final int numberOfRepayments) {
+        final boolean plainSchedule = this.interestMethod == InterestMethod.FLAT && !this.multiDisburseLoan
+                && this.fixedPrincipalPercentagePerInstallment == null && this.currentPeriodFixedPrincipalAmount == null
+                && this.adjustPrincipalForFlatLoans.isZero() && defaultToZeroIfNull(getPrincipalGrace()) == 0
+                && defaultToZeroIfNull(getRecurringMoratoriumOnPrincipalPeriods()) == 0 && this.totalPrincipalAccounted.isZero()
+                && periodNumber >= 1 && periodNumber <= numberOfRepayments;
+        if (plainSchedule) {
+            final BigDecimal multiple = BigDecimal.valueOf(this.installmentAmountInMultiplesOf);
+            final BigDecimal interest = interestForThisInstallment.getAmount();
+            // share out only the whole multiples of the total; any cents left over stay on the last repayment, which
+            // the schedule generator sizes from the remaining balance
+            // the loan's exact total interest (set by the generator before the installments are built); the per-installment
+            // interest is rounded to cents, so n x that can be off (e.g. 3.33 x 6 = 19.98 instead of 20.00)
+            final BigDecimal totalInterest = this.totalInterestDue != null ? this.totalInterestDue.getAmount()
+                    : interest.multiply(BigDecimal.valueOf(numberOfRepayments));
+            final BigDecimal total = principalToSpread.getAmount().add(totalInterest);
+            final BigDecimal wholeMultiplesOfTotal = total.divide(multiple, 0, RoundingMode.FLOOR).multiply(multiple);
+            final BigDecimal exactInstallment = wholeMultiplesOfTotal.divide(BigDecimal.valueOf(numberOfRepayments), 10,
+                    RoundingMode.HALF_UP);
+            final BigDecimal paidThrough = roundedRunningTotal(exactInstallment, periodNumber, multiple);
+            final BigDecimal installment = paidThrough.subtract(roundedRunningTotal(exactInstallment, periodNumber - 1, multiple));
+            final BigDecimal principal = installment.subtract(interest);
+            final BigDecimal principalPaidThrough = paidThrough.subtract(interest.multiply(BigDecimal.valueOf(periodNumber)));
+            final boolean paysOffEarly = periodNumber < numberOfRepayments
+                    && principalPaidThrough.compareTo(principalToSpread.getAmount()) >= 0;
+            if (principal.signum() > 0 && !paysOffEarly) {
+                return Money.of(getCurrency(), principal);
+            }
+        }
+        return null;
+    }
+
+    public boolean isEvenInstallmentRounding() {
+        return this.holidayDetailDTO != null && this.holidayDetailDTO.isEvenInstallmentRounding();
+    }
+
+    private static BigDecimal roundedRunningTotal(final BigDecimal exactInstallment, final int installments, final BigDecimal multiple) {
+        return exactInstallment.multiply(BigDecimal.valueOf(installments)).divide(multiple, 0, RoundingMode.HALF_UP).multiply(multiple);
     }
 
     /**

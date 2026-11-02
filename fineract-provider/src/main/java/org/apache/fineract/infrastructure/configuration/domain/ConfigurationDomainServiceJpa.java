@@ -121,6 +121,13 @@ public class ConfigurationDomainServiceJpa implements ConfigurationDomainService
     }
 
     @Override
+    public boolean isEvenInstallmentRoundingEnabled() {
+        final String evenInstallmentRoundingConfigurationProperty = "even-installment-rounding";
+        final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(evenInstallmentRoundingConfigurationProperty);
+        return property.isEnabled();
+    }
+
+    @Override
     public boolean allowTransactionsOnHolidayEnabled() {
         final String allowTransactionsOnHolidayProperty = "allow-transactions-on-holiday";
         final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(allowTransactionsOnHolidayProperty);

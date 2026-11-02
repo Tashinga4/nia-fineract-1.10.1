@@ -31,6 +31,7 @@ public class HolidayDetailDTO {
     final boolean allowTransactionsOnNonWorkingDay;
     final boolean repaymentStepsInWorkingDays;
     final boolean downPaymentSpreadRemainingPrincipal;
+    final boolean evenInstallmentRounding;
 
     public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays) {
         this(isHolidayEnabled, holidays, workingDays, false, false, false);
@@ -51,6 +52,14 @@ public class HolidayDetailDTO {
     public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays,
             final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
             final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal) {
+        this(isHolidayEnabled, holidays, workingDays, allowTransactionsOnHoliday, allowTransactionsOnNonWorkingDay,
+                repaymentStepsInWorkingDays, downPaymentSpreadRemainingPrincipal, false);
+    }
+
+    public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays,
+            final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
+            final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal,
+            final boolean evenInstallmentRounding) {
         this.isHolidayEnabled = isHolidayEnabled;
         this.holidays = holidays;
         this.workingDays = workingDays;
@@ -58,6 +67,7 @@ public class HolidayDetailDTO {
         this.allowTransactionsOnNonWorkingDay = allowTransactionsOnNonWorkingDay;
         this.repaymentStepsInWorkingDays = repaymentStepsInWorkingDays;
         this.downPaymentSpreadRemainingPrincipal = downPaymentSpreadRemainingPrincipal;
+        this.evenInstallmentRounding = evenInstallmentRounding;
     }
 
     public boolean isHolidayEnabled() {
@@ -94,5 +104,14 @@ public class HolidayDetailDTO {
      */
     public boolean isDownPaymentSpreadRemainingPrincipal() {
         return this.downPaymentSpreadRemainingPrincipal;
+    }
+
+    /**
+     * True when the "even-installment-rounding" configuration is enabled: on flat-interest loans rounded to an
+     * installment multiple, the rounding is shared out over the schedule (13, 12, 13, 12 ...) instead of every
+     * installment being rounded the same way and the last one taking the difference.
+     */
+    public boolean isEvenInstallmentRounding() {
+        return this.evenInstallmentRounding;
     }
 }

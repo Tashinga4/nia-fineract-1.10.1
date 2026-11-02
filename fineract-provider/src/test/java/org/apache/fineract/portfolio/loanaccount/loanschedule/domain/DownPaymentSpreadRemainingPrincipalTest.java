@@ -145,6 +145,142 @@ public class DownPaymentSpreadRemainingPrincipalTest {
         }
     }
 
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void roundingAlternatesInsteadOfShortLastRepayment() {
+        // 2H8W / 2HB4 on 100: 12.50 due per repayment -> 13, 12, 13, 12 ... (was 13 x 7 and 9)
+        Schedule schedule = generateEven(BigDecimal.valueOf(100), 8, BigDecimal.valueOf(20), 1, true);
+
+        assertThat(schedule.installments()).containsExactly(13, 12, 13, 12, 13, 12, 13, 12);
+        assertThat(schedule.regularPrincipal()).isEqualByComparingTo("80");
+        assertThat(schedule.totalInterest()).isEqualByComparingTo("20");
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void roundingIsSharedOutOverTheWholeSchedule() {
+        // 2H8W on 250: 31.25 due per repayment -> the four quarters become two extra dollars, spread out (was 31 x 7 and 33)
+        Schedule schedule = generateEven(BigDecimal.valueOf(250), 8, BigDecimal.valueOf(20), 1, true);
+
+        assertThat(schedule.installments()).containsExactly(31, 32, 31, 31, 31, 32, 31, 31);
+        assertThat(schedule.regularPrincipal()).isEqualByComparingTo("200");
+        assertThat(schedule.totalInterest()).isEqualByComparingTo("50");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "37, 4", "55, 12", "100, 8", "130, 6", "150, 16", "250, 8", "333, 8", "500, 16", "1000, 12", "1234, 6", "2500, 16" })
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void repaymentsDifferByAtMostOneMultiple(BigDecimal principal, int numberOfRepayments) {
+        Schedule schedule = generateEven(principal, numberOfRepayments, BigDecimal.valueOf(20), 1, true);
+
+        List<BigDecimal> amounts = schedule.regular().stream().map(p -> p.principalDue().add(p.interestDue())).toList();
+        for (BigDecimal amount : amounts.subList(0, numberOfRepayments - 1)) {
+            assertThat(amount.stripTrailingZeros().scale()).isLessThanOrEqualTo(0);
+        }
+        List<BigDecimal> wholeParts = amounts.stream().map(a -> a.setScale(0, java.math.RoundingMode.FLOOR)).toList();
+        BigDecimal max = wholeParts.stream().reduce(BigDecimal::max).orElseThrow();
+        BigDecimal min = wholeParts.stream().reduce(BigDecimal::min).orElseThrow();
+        assertThat(max.subtract(min)).isLessThanOrEqualTo(BigDecimal.ONE);
+        assertThat(schedule.regularPrincipal().add(schedule.downPayment())).isEqualByComparingTo(principal);
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void evenRoundingOffKeepsTheDownPaymentFixRounding() {
+        // setting off: exactly the behaviour of the down-payment fix alone (13 x 7 and 9)
+        Schedule schedule = generate(WEEKS, 1, 8, BigDecimal.valueOf(20), 1, true, false);
+
+        assertThat(schedule.installments()).containsExactly(13, 13, 13, 13, 13, 13, 13, 9);
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void productWithoutDownPaymentIsRoundedEvenly() {
+        // WC4W on 150 (4 repayments, 20% flat): stock gives 46, 46, 46, 42; even rounding 45 x 4
+        Schedule off = generate(BigDecimal.valueOf(150), WEEKS, 1, 4, null, 1, false, false);
+        Schedule on = generateEven(BigDecimal.valueOf(150), 4, null, 1, false);
+
+        assertThat(off.installments()).containsExactly(46, 46, 46, 42);
+        assertThat(on.installments()).containsExactly(45, 45, 45, 45);
+        assertThat(on.regularPrincipal()).isEqualByComparingTo("150");
+        assertThat(on.totalInterest()).isEqualByComparingTo("30");
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void eightRepaymentProductWithoutDownPaymentAlternates() {
+        // G4WB-shaped on 150 (8 repayments, 20% flat): stock 23 x 7 and 19; even rounding 23, 22, 23, 22 ...
+        Schedule off = generate(BigDecimal.valueOf(150), WEEKS, 1, 8, null, 1, false, false);
+        Schedule on = generateEven(BigDecimal.valueOf(150), 8, null, 1, false);
+
+        assertThat(off.installments()).containsExactly(23, 23, 23, 23, 23, 23, 23, 19);
+        assertThat(on.installments()).containsExactly(23, 22, 23, 22, 23, 22, 23, 22);
+        assertThat(on.regularPrincipal()).isEqualByComparingTo("150");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "100, 4", "100, 5", "100, 6", "100, 10", "100, 12", "150, 5", "250, 8", "333, 6", "333, 10", "1000, 12", "1234, 20" })
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void everyProductShapeStaysWithinOneMultipleAndKeepsItsTotals(BigDecimal principal, int numberOfRepayments) {
+        Schedule off = generate(principal, WEEKS, 1, numberOfRepayments, null, 1, false, false);
+        Schedule on = generateEven(principal, numberOfRepayments, null, 1, false);
+
+        assertThat(on.regular()).hasSize(numberOfRepayments);
+        assertThat(on.regularPrincipal()).isEqualByComparingTo(principal);
+        assertThat(on.totalInterest()).isEqualByComparingTo(off.totalInterest());
+        List<BigDecimal> amounts = on.regular().stream().map(p -> p.principalDue().add(p.interestDue())).toList();
+        // whole amounts that differ by at most 1; only the last may carry the cents of a total that is not whole
+        for (BigDecimal amount : amounts.subList(0, numberOfRepayments - 1)) {
+            assertThat(amount.stripTrailingZeros().scale()).isLessThanOrEqualTo(0);
+        }
+        List<BigDecimal> wholeParts = amounts.stream().map(a -> a.setScale(0, java.math.RoundingMode.FLOOR)).toList();
+        BigDecimal max = wholeParts.stream().reduce(BigDecimal::max).orElseThrow();
+        BigDecimal min = wholeParts.stream().reduce(BigDecimal::min).orElseThrow();
+        assertThat(max.subtract(min)).isLessThanOrEqualTo(BigDecimal.ONE);
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void centsOfATotalThatIsNotWholeStayOnTheLastRepayment() {
+        // 1234 over 20 repayments at 20%: 1480.80 due -> 74 x 19 and 74.80
+        Schedule on = generateEven(BigDecimal.valueOf(1234), 20, null, 1, false);
+
+        List<BigDecimal> amounts = on.regular().stream().map(p -> p.principalDue().add(p.interestDue())).toList();
+        assertThat(amounts.subList(0, 19)).allSatisfy(a -> assertThat(a).isEqualByComparingTo("74"));
+        assertThat(amounts.get(19)).isEqualByComparingTo("74.80");
+    }
+
+    @Test
+    @WithSystemTimeZone(EUROPE_BERLIN_ID)
+    @WithTenantContext(tenantTimeZoneId = EUROPE_BERLIN_ID)
+    @WithSystemProperty(key = FLOATING_TIMEZONE_PROPERTY_KEY, value = "true")
+    public void productsWithoutInstallmentMultipleAreUnchanged() {
+        // G5WW / H6BW have no "installment in multiples of": they stay in cents whatever the setting
+        Schedule off = generate(BigDecimal.valueOf(333), WEEKS, 1, 5, null, null, false, false);
+        Schedule on = generateEven(BigDecimal.valueOf(333), 5, null, null, false);
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(on.regular().get(i).principalDue()).isEqualByComparingTo(off.regular().get(i).principalDue());
+            assertThat(on.regular().get(i).interestDue()).isEqualByComparingTo(off.regular().get(i).interestDue());
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = { 4, 6, 8, 12, 16 })
     @WithSystemTimeZone(EUROPE_BERLIN_ID)
@@ -219,6 +355,11 @@ public class DownPaymentSpreadRemainingPrincipalTest {
         BigDecimal regularPrincipal() {
             return regular.stream().map(LoanScheduleModelPeriod::principalDue).reduce(ZERO, BigDecimal::add);
         }
+
+        /** Each repayment (principal + interest) as a whole number; only for schedules of whole amounts. */
+        List<Integer> installments() {
+            return regular.stream().map(p -> p.principalDue().add(p.interestDue()).intValueExact()).toList();
+        }
     }
 
     private Schedule generate(PeriodFrequencyType frequency, int repaymentEvery, int numberOfRepayments, BigDecimal downPaymentPercentage,
@@ -229,9 +370,23 @@ public class DownPaymentSpreadRemainingPrincipalTest {
 
     private Schedule generate(BigDecimal principal, PeriodFrequencyType frequency, int repaymentEvery, int numberOfRepayments,
             BigDecimal downPaymentPercentage, Integer inMultiplesOf, boolean spreadRemainingPrincipal, boolean stepsInWorkingDays) {
+        return generate(principal, frequency, repaymentEvery, numberOfRepayments, downPaymentPercentage, inMultiplesOf,
+                spreadRemainingPrincipal, stepsInWorkingDays, false);
+    }
+
+    /** With the "even-installment-rounding" setting on. */
+    private Schedule generateEven(BigDecimal principal, int numberOfRepayments, BigDecimal downPaymentPercentage, Integer inMultiplesOf,
+            boolean spreadRemainingPrincipal) {
+        return generate(principal, WEEKS, 1, numberOfRepayments, downPaymentPercentage, inMultiplesOf, spreadRemainingPrincipal, false,
+                true);
+    }
+
+    private Schedule generate(BigDecimal principal, PeriodFrequencyType frequency, int repaymentEvery, int numberOfRepayments,
+            BigDecimal downPaymentPercentage, Integer inMultiplesOf, boolean spreadRemainingPrincipal, boolean stepsInWorkingDays,
+            boolean evenRounding) {
         WorkingDays workingDays = new WorkingDays(MONDAY_TO_SATURDAY, MOVE_TO_NEXT_WORKING_DAY.getValue(), false, false);
         HolidayDetailDTO holidayDetailDTO = new HolidayDetailDTO(false, EMPTY_LIST, workingDays, false, false, stepsInWorkingDays,
-                spreadRemainingPrincipal);
+                spreadRemainingPrincipal, evenRounding);
         LoanApplicationTerms terms = terms(principal, frequency, repaymentEvery, numberOfRepayments, downPaymentPercentage, inMultiplesOf,
                 holidayDetailDTO);
         MathContext mc = MoneyHelper.getMathContext();
