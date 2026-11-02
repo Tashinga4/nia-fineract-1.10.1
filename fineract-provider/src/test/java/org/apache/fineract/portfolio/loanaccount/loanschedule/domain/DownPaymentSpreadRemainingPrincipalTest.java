@@ -414,6 +414,6 @@ public class DownPaymentSpreadRemainingPrincipalTest {
                 Money.of(fromApplicationCurrency(dollarCurrency), ZERO), false, null, EMPTY_LIST, BigDecimal.valueOf(36_000L), null,
                 DaysInMonthType.ACTUAL, DaysInYearType.ACTUAL, false, null, null, null, null, null, ZERO, inMultiplesOf, NONE, null, ZERO,
                 EMPTY_LIST, true, 0, false, holidayDetailDTO, false, false, false, null, false, downPayment, downPaymentPercentage,
-                downPayment, DISBURSEMENT_DATE, MONDAY, false, CUMULATIVE, LoanScheduleProcessingType.HORIZONTAL);
+                downPayment, DISBURSEMENT_DATE, MONDAY, CUMULATIVE, LoanScheduleProcessingType.HORIZONTAL, null);
     }
 }
