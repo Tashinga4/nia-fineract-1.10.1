@@ -239,6 +239,11 @@ bootJar {
     }
     archiveClassifier = ''
     dependsOn resolve
+    // Nia release JAR: leave out demo content. The sample-data SQL scripts are never loaded by the code, and the
+    // demo keystore has a public password; each server supplies its own (FINERACT_SERVER_SSL_KEY_STORE).
+    // Both stay in src/main/resources because the integration tests use them.
+    exclude 'sql/migrations/sample_data/**'
+    exclude 'keystore.jks'
 }
 
 jib {
