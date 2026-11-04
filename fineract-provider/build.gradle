@@ -20,6 +20,7 @@ description = 'Fineract Provider'
 
 apply plugin: 'org.zeroturnaround.gradle.jrebel'
 apply plugin: 'java'
+apply plugin: 'war'
 apply plugin: 'eclipse'
 apply plugin: 'org.springframework.boot'
 apply plugin: 'com.gorylenko.gradle-git-properties'
@@ -244,6 +245,31 @@ bootJar {
     // Both stay in src/main/resources because the integration tests use them.
     exclude 'sql/migrations/sample_data/**'
     exclude 'keystore.jks'
+}
+
+// Nia release WAR for an external Tomcat 10.1: the same classes and libraries as bootJar. The embedded Tomcat
+// (providedRuntime) goes to WEB-INF/lib-provided, which an external Tomcat ignores. bootWar copies the classes
+// folder without applying excludes, so it gets a copy without the demo content left out of bootJar above.
+def niaWarClasses = tasks.register('niaWarClasses', Sync) {
+    dependsOn resolve, generateGitProperties
+    from sourceSets.main.output
+    into "$buildDir/nia-war-classes"
+    exclude 'sql/migrations/sample_data/**'
+    exclude 'keystore.jks'
+}
+
+bootWar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes('Implementation-Title': 'Apache Fineract', 'Implementation-Version': project.version)
+    }
+    archiveFileName = 'fineract-provider.war'
+    // keep the plugin's classpath (libraries, starters left out, embedded Tomcat in lib-provided), swap only the classes
+    classpath = files(niaWarClasses) + classpath.minus(sourceSets.main.output)
+}
+
+war {
+    enabled = false
 }
 
 jib {
