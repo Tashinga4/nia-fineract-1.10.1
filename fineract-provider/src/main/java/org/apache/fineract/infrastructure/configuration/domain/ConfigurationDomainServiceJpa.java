@@ -128,6 +128,14 @@ public class ConfigurationDomainServiceJpa implements ConfigurationDomainService
     }
 
     @Override
+    public boolean isDownPaymentIncludesInterestEnabled() {
+        final String downPaymentIncludesInterestConfigurationProperty = "down-payment-includes-interest";
+        final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(
+                downPaymentIncludesInterestConfigurationProperty);
+        return property.isEnabled();
+    }
+
+    @Override
     public boolean allowTransactionsOnHolidayEnabled() {
         final String allowTransactionsOnHolidayProperty = "allow-transactions-on-holiday";
         final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(allowTransactionsOnHolidayProperty);

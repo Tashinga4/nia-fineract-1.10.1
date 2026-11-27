@@ -30,25 +30,34 @@ public final class LoanScheduleModelDownPaymentPeriod implements LoanScheduleMod
     private final int periodNumber;
     private final LocalDate periodDate;
     private Money principalDue;
+    private final Money interestDue;
     private final Money outstandingLoanBalance;
 
     public static LoanScheduleModelDownPaymentPeriod downPayment(final int periodNumber, final LocalDate periodDate,
             final Money principalDue, final Money outstandingLoanBalance) {
 
-        return new LoanScheduleModelDownPaymentPeriod(periodNumber, periodDate, principalDue, outstandingLoanBalance);
+        return new LoanScheduleModelDownPaymentPeriod(periodNumber, periodDate, principalDue, null, outstandingLoanBalance);
     }
 
-    private LoanScheduleModelDownPaymentPeriod(int periodNumber, LocalDate periodDate, Money principalDue, Money outstandingLoanBalance) {
+    public static LoanScheduleModelDownPaymentPeriod downPayment(final int periodNumber, final LocalDate periodDate,
+            final Money principalDue, final Money interestDue, final Money outstandingLoanBalance) {
+
+        return new LoanScheduleModelDownPaymentPeriod(periodNumber, periodDate, principalDue, interestDue, outstandingLoanBalance);
+    }
+
+    private LoanScheduleModelDownPaymentPeriod(int periodNumber, LocalDate periodDate, Money principalDue, Money interestDue,
+            Money outstandingLoanBalance) {
         this.periodNumber = periodNumber;
         this.periodDate = periodDate;
         this.principalDue = principalDue;
+        this.interestDue = interestDue;
         this.outstandingLoanBalance = outstandingLoanBalance;
     }
 
     @Override
     public LoanSchedulePeriodData toData() {
         return LoanSchedulePeriodData.downPaymentOnlyPeriod(this.periodNumber, this.periodDate, this.principalDue.getAmount(),
-                this.outstandingLoanBalance.getAmount());
+                interestDue(), this.outstandingLoanBalance.getAmount());
     }
 
     @Override
@@ -88,7 +97,7 @@ public final class LoanScheduleModelDownPaymentPeriod implements LoanScheduleMod
 
     @Override
     public BigDecimal interestDue() {
-        return BigDecimal.ZERO;
+        return this.interestDue != null ? this.interestDue.getAmount() : BigDecimal.ZERO;
     }
 
     @Override

@@ -32,6 +32,7 @@ public class HolidayDetailDTO {
     final boolean repaymentStepsInWorkingDays;
     final boolean downPaymentSpreadRemainingPrincipal;
     final boolean evenInstallmentRounding;
+    final boolean downPaymentIncludesInterest;
 
     public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays) {
         this(isHolidayEnabled, holidays, workingDays, false, false, false);
@@ -60,6 +61,14 @@ public class HolidayDetailDTO {
             final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
             final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal,
             final boolean evenInstallmentRounding) {
+        this(isHolidayEnabled, holidays, workingDays, allowTransactionsOnHoliday, allowTransactionsOnNonWorkingDay,
+                repaymentStepsInWorkingDays, downPaymentSpreadRemainingPrincipal, evenInstallmentRounding, false);
+    }
+
+    public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays,
+            final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
+            final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal,
+            final boolean evenInstallmentRounding, final boolean downPaymentIncludesInterest) {
         this.isHolidayEnabled = isHolidayEnabled;
         this.holidays = holidays;
         this.workingDays = workingDays;
@@ -68,6 +77,7 @@ public class HolidayDetailDTO {
         this.repaymentStepsInWorkingDays = repaymentStepsInWorkingDays;
         this.downPaymentSpreadRemainingPrincipal = downPaymentSpreadRemainingPrincipal;
         this.evenInstallmentRounding = evenInstallmentRounding;
+        this.downPaymentIncludesInterest = downPaymentIncludesInterest;
     }
 
     public boolean isHolidayEnabled() {
@@ -113,5 +123,14 @@ public class HolidayDetailDTO {
      */
     public boolean isEvenInstallmentRounding() {
         return this.evenInstallmentRounding;
+    }
+
+    /**
+     * True when the "down-payment-includes-interest" configuration is enabled: on flat-interest loans with a down
+     * payment, the down payment is the percentage of the whole amount to repay (principal + interest), not of the
+     * principal only.
+     */
+    public boolean isDownPaymentIncludesInterest() {
+        return this.downPaymentIncludesInterest;
     }
 }

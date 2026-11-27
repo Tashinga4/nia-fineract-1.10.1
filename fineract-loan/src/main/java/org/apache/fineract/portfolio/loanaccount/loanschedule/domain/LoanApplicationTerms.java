@@ -218,6 +218,7 @@ public final class LoanApplicationTerms {
     private boolean isDownPaymentEnabled;
     private BigDecimal disbursedAmountPercentageForDownPayment;
     private Money downPaymentAmount;
+    private Money downPaymentInterestAmount;
     private boolean isAutoRepaymentForDownPaymentEnabled;
 
     private RepaymentStartDateType repaymentStartDateType;
@@ -457,6 +458,7 @@ public final class LoanApplicationTerms {
         this.isDownPaymentEnabled = isDownPaymentEnabled;
         this.disbursedAmountPercentageForDownPayment = disbursedAmountPercentageForDownPayment;
         this.downPaymentAmount = Money.zero(getCurrency());
+        this.downPaymentInterestAmount = Money.zero(getCurrency());
         if (isDownPaymentEnabled) {
             this.downPaymentAmount = Money.of(getCurrency(),
                     MathUtil.percentageOf(getPrincipal().getAmount(), getDisbursedAmountPercentageForDownPayment(), 19));
@@ -961,7 +963,8 @@ public final class LoanApplicationTerms {
             // the schedule generator sizes from the remaining balance
             // the loan's exact total interest (set by the generator before the installments are built); the per-installment
             // interest is rounded to cents, so n x that can be off (e.g. 3.33 x 6 = 19.98 instead of 20.00)
-            final BigDecimal totalInterest = this.totalInterestDue != null ? this.totalInterestDue.getAmount()
+            final BigDecimal totalInterest = this.totalInterestDue != null
+                    ? this.totalInterestDue.minus(this.downPaymentInterestAmount).getAmount()
                     : interest.multiply(BigDecimal.valueOf(numberOfRepayments));
             final BigDecimal total = principalToSpread.getAmount().add(totalInterest);
             final BigDecimal wholeMultiplesOfTotal = total.divide(multiple, 0, RoundingMode.FLOOR).multiply(multiple);
@@ -1051,7 +1054,8 @@ public final class LoanApplicationTerms {
             final Money interestPerGracePeriod = calculateTotalInterestPerInstallmentWithoutGrace(calculator, mc);
 
             final Money totalInterestFree = interestPerGracePeriod.multipliedBy(getInterestChargingGrace());
-            final Money realTotalInterestForLoan = totalInterestForLoanTerm.minus(totalInterestFree);
+            // Nia down-payment-includes-interest: part of the interest is due with the down payment
+            final Money realTotalInterestForLoan = totalInterestForLoanTerm.minus(totalInterestFree).minus(this.downPaymentInterestAmount);
 
             Integer interestPaymentDuePeriods = calculateNumberOfRemainingInterestPaymentPeriods(this.actualNumberOfRepayments,
                     this.excludePeriodsForCalculation);
@@ -1937,6 +1941,41 @@ public final class LoanApplicationTerms {
 
     public Money getDownPaymentAmount() {
         return downPaymentAmount;
+    }
+
+    /**
+     * Nia "down-payment-includes-interest": on a single-disbursement, flat-interest, equal-installment loan with a down
+     * payment, the down payment is the percentage of principal + interest. Its principal part stays the percentage of
+     * the principal; the rest is interest, which the regular repayments then no longer carry.
+     */
+    public boolean isDownPaymentIncludesInterest() {
+        return this.isDownPaymentEnabled && !this.multiDisburseLoan && this.holidayDetailDTO != null
+                && this.holidayDetailDTO.isDownPaymentIncludesInterest() && this.interestMethod == InterestMethod.FLAT
+                && this.amortizationMethod == AmortizationMethod.EQUAL_INSTALLMENTS && !isInterestRecalculationEnabled();
+    }
+
+    /**
+     * Works out the interest due with the down payment from the loan's total flat interest: percentage of (principal +
+     * interest), rounded like the down payment, minus the principal part of the down payment.
+     */
+    public Money updateDownPaymentInterestAmount(final Money totalInterest) {
+        Money downPaymentTotal = Money.of(getCurrency(), MathUtil.percentageOf(getPrincipal().plus(totalInterest).getAmount(),
+                getDisbursedAmountPercentageForDownPayment(), 19));
+        if (getInstallmentAmountInMultiplesOf() != null) {
+            downPaymentTotal = Money.roundToMultiplesOf(downPaymentTotal, getInstallmentAmountInMultiplesOf());
+        }
+        Money interest = downPaymentTotal.minus(this.downPaymentAmount);
+        if (interest.isLessThanZero()) {
+            interest = interest.zero();
+        } else if (interest.isGreaterThan(totalInterest)) {
+            interest = totalInterest;
+        }
+        this.downPaymentInterestAmount = interest;
+        return interest;
+    }
+
+    public Money getDownPaymentInterestAmount() {
+        return this.downPaymentInterestAmount;
     }
 
     public Integer getFixedLength() {

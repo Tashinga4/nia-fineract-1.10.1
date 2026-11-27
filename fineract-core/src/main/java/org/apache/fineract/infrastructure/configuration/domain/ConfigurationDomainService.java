@@ -39,6 +39,8 @@ public interface ConfigurationDomainService {
 
     boolean isEvenInstallmentRoundingEnabled();
 
+    boolean isDownPaymentIncludesInterestEnabled();
+
     boolean allowTransactionsOnHolidayEnabled();
 
     boolean allowTransactionsOnNonWorkingDayEnabled();
