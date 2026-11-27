@@ -107,6 +107,10 @@ public abstract class AbstractCumulativeLoanScheduleGenerator implements LoanSch
 
         List<LoanScheduleModelPeriod> periods = new ArrayList<>();
         if (!scheduleParams.isPartialUpdate()) {
+            if (loanApplicationTerms.isDownPaymentIncludesInterest()) {
+                loanApplicationTerms.updateDownPaymentInterestAmount(
+                        loanApplicationTerms.calculateTotalInterestCharged(getPaymentPeriodsInOneYearCalculator(), mc));
+            }
             periods = createNewLoanScheduleListWithDisbursementDetails(loanApplicationTerms, scheduleParams,
                     chargesDueAtTimeOfDisbursement);
         }
@@ -2040,13 +2044,17 @@ public abstract class AbstractCumulativeLoanScheduleGenerator implements LoanSch
         if (loanApplicationTerms.getInstallmentAmountInMultiplesOf() != null) {
             downPaymentAmount = Money.roundToMultiplesOf(downPaymentAmount, loanApplicationTerms.getInstallmentAmountInMultiplesOf());
         }
-        LoanScheduleModelDownPaymentPeriod installment = LoanScheduleModelDownPaymentPeriod
-                .downPayment(scheduleParams.getInstalmentNumber(), date, downPaymentAmount, scheduleParams.getOutstandingBalance());
+        final Money downPaymentInterest = loanApplicationTerms.isDownPaymentIncludesInterest()
+                ? loanApplicationTerms.getDownPaymentInterestAmount()
+                : downPaymentAmount.zero();
+        LoanScheduleModelDownPaymentPeriod installment = LoanScheduleModelDownPaymentPeriod.downPayment(
+                scheduleParams.getInstalmentNumber(), date, downPaymentAmount, downPaymentInterest, scheduleParams.getOutstandingBalance());
 
         addLoanRepaymentScheduleInstallment(scheduleParams.getInstallments(), installment);
 
         scheduleParams.incrementInstalmentNumber();
-        scheduleParams.addTotalRepaymentExpected(downPaymentAmount);
+        scheduleParams.addTotalRepaymentExpected(downPaymentAmount.plus(downPaymentInterest));
+        scheduleParams.addTotalCumulativeInterest(downPaymentInterest);
 
         return installment;
     }
@@ -2721,7 +2729,7 @@ public abstract class AbstractCumulativeLoanScheduleGenerator implements LoanSch
             final Money outstandingPrincipal) {
         final MonetaryCurrency currency = outstandingPrincipal.getCurrency();
         return LoanScheduleModelDownPaymentPeriod.downPayment(installment.getInstallmentNumber(), installment.getDueDate(),
-                installment.getPrincipal(currency), outstandingPrincipal);
+                installment.getPrincipal(currency), installment.getInterestCharged(currency), outstandingPrincipal);
     }
 
     private LoanScheduleModelPeriod createLoanScheduleModelPeriod(final LoanRepaymentScheduleInstallment installment,

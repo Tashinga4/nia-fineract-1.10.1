@@ -94,7 +94,13 @@ public final class LoanSchedulePeriodData {
 
     public static LoanSchedulePeriodData downPaymentOnlyPeriod(final Integer periodNumber, final LocalDate periodDate,
             final BigDecimal principalDue, final BigDecimal principalOutstanding) {
-        return new LoanSchedulePeriodData(periodNumber, periodDate, periodDate, principalDue, principalOutstanding);
+        return new LoanSchedulePeriodData(periodNumber, periodDate, periodDate, principalDue, null, principalOutstanding);
+    }
+
+    public static LoanSchedulePeriodData downPaymentOnlyPeriod(final Integer periodNumber, final LocalDate periodDate,
+            final BigDecimal principalDue, final BigDecimal interestDue, final BigDecimal principalOutstanding) {
+        final BigDecimal interest = interestDue != null && interestDue.signum() != 0 ? interestDue : null;
+        return new LoanSchedulePeriodData(periodNumber, periodDate, periodDate, principalDue, interest, principalOutstanding);
     }
 
     public static LoanSchedulePeriodData periodWithPayments(@SuppressWarnings("unused") final Long loanId, final Integer periodNumber,
@@ -269,7 +275,7 @@ public final class LoanSchedulePeriodData {
      * used for down payment only period when creating an empty loan schedule for preview etc
      */
     private LoanSchedulePeriodData(Integer periodNumber, LocalDate fromDate, LocalDate dueDate, BigDecimal principalDue,
-            BigDecimal principalOutstanding) {
+            BigDecimal interestDue, BigDecimal principalOutstanding) {
         this.period = periodNumber;
         this.fromDate = fromDate;
         this.dueDate = dueDate;
@@ -284,12 +290,12 @@ public final class LoanSchedulePeriodData {
         this.principalOutstanding = principalOriginalDue;
         this.principalLoanBalanceOutstanding = principalOutstanding;
 
-        this.interestOriginalDue = null;
-        this.interestDue = null;
+        this.interestOriginalDue = interestDue;
+        this.interestDue = interestDue;
         this.interestPaid = null;
         this.interestWaived = null;
         this.interestWrittenOff = null;
-        this.interestOutstanding = null;
+        this.interestOutstanding = interestDue;
 
         this.feeChargesDue = null;
         this.feeChargesPaid = null;
@@ -303,15 +309,16 @@ public final class LoanSchedulePeriodData {
         this.penaltyChargesWrittenOff = null;
         this.penaltyChargesOutstanding = null;
 
-        this.totalOriginalDueForPeriod = principalDue;
-        this.totalDueForPeriod = principalDue;
+        final BigDecimal totalDue = interestDue != null ? principalDue.add(interestDue) : principalDue;
+        this.totalOriginalDueForPeriod = totalDue;
+        this.totalDueForPeriod = totalDue;
         this.totalPaidForPeriod = BigDecimal.ZERO;
         this.totalPaidInAdvanceForPeriod = null;
         this.totalPaidLateForPeriod = null;
         this.totalWaivedForPeriod = null;
         this.totalWrittenOffForPeriod = null;
         this.totalOutstandingForPeriod = totalDueForPeriod;
-        this.totalActualCostOfLoanForPeriod = null;
+        this.totalActualCostOfLoanForPeriod = interestDue;
         this.totalInstallmentAmountForPeriod = totalDueForPeriod;
         this.totalOverdue = DateUtils.isBeforeBusinessDate(dueDate) ? this.totalOutstandingForPeriod : null;
         this.totalCredits = BigDecimal.ZERO;

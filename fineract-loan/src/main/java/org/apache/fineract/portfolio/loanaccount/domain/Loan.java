@@ -2968,6 +2968,13 @@ public class Loan extends AbstractAuditableWithUTCDateTimeCustom {
         }
         Money downPaymentMoney = Money.of(getCurrency(),
                 MathUtil.percentageOf(disbursementTransaction.getAmount(), disbursedAmountPercentageForDownPayment, 19));
+        // Nia down-payment-includes-interest: the down-payment installment also carries interest
+        if (!isMultiDisburmentLoan()) {
+            final Money downPaymentInterest = getRepaymentScheduleInstallments().stream()
+                    .filter(LoanRepaymentScheduleInstallment::isDownPayment).findFirst()
+                    .map(i -> i.getInterestCharged(getCurrency())).orElse(Money.zero(getCurrency()));
+            downPaymentMoney = downPaymentMoney.plus(downPaymentInterest);
+        }
 
         Money adjustedDownPaymentMoney = switch (getLoanProductRelatedDetail().getLoanScheduleType()) {
             // For Cumulative loan: To check whether the loan was overpaid when the disbursement happened and to get the
