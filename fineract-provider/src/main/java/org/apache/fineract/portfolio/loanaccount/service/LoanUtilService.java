@@ -183,10 +183,11 @@ public class LoanUtilService {
         final boolean downPaymentSpreadRemainingPrincipal = this.configurationDomainService.isDownPaymentSpreadRemainingPrincipalEnabled();
         final boolean evenInstallmentRounding = this.configurationDomainService.isEvenInstallmentRoundingEnabled();
         final boolean downPaymentIncludesInterest = this.configurationDomainService.isDownPaymentIncludesInterestEnabled();
+        final boolean interestMonthIsFourWeeks = this.configurationDomainService.isInterestMonthIsFourWeeksEnabled();
 
         HolidayDetailDTO holidayDetailDTO = new HolidayDetailDTO(isHolidayEnabled, holidays, workingDays, allowTransactionsOnHoliday,
                 allowTransactionsOnNonWorkingDay, repaymentStepsInWorkingDays, downPaymentSpreadRemainingPrincipal, evenInstallmentRounding,
-                downPaymentIncludesInterest);
+                downPaymentIncludesInterest, interestMonthIsFourWeeks);
         return holidayDetailDTO;
     }
 

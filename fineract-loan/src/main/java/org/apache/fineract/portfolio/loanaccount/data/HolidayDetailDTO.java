@@ -33,6 +33,7 @@ public class HolidayDetailDTO {
     final boolean downPaymentSpreadRemainingPrincipal;
     final boolean evenInstallmentRounding;
     final boolean downPaymentIncludesInterest;
+    final boolean interestMonthIsFourWeeks;
 
     public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays) {
         this(isHolidayEnabled, holidays, workingDays, false, false, false);
@@ -69,6 +70,15 @@ public class HolidayDetailDTO {
             final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
             final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal,
             final boolean evenInstallmentRounding, final boolean downPaymentIncludesInterest) {
+        this(isHolidayEnabled, holidays, workingDays, allowTransactionsOnHoliday, allowTransactionsOnNonWorkingDay,
+                repaymentStepsInWorkingDays, downPaymentSpreadRemainingPrincipal, evenInstallmentRounding, downPaymentIncludesInterest,
+                false);
+    }
+
+    public HolidayDetailDTO(final boolean isHolidayEnabled, final List<Holiday> holidays, final WorkingDays workingDays,
+            final boolean allowTransactionsOnHoliday, final boolean allowTransactionsOnNonWorkingDay,
+            final boolean repaymentStepsInWorkingDays, final boolean downPaymentSpreadRemainingPrincipal,
+            final boolean evenInstallmentRounding, final boolean downPaymentIncludesInterest, final boolean interestMonthIsFourWeeks) {
         this.isHolidayEnabled = isHolidayEnabled;
         this.holidays = holidays;
         this.workingDays = workingDays;
@@ -78,6 +88,7 @@ public class HolidayDetailDTO {
         this.downPaymentSpreadRemainingPrincipal = downPaymentSpreadRemainingPrincipal;
         this.evenInstallmentRounding = evenInstallmentRounding;
         this.downPaymentIncludesInterest = downPaymentIncludesInterest;
+        this.interestMonthIsFourWeeks = interestMonthIsFourWeeks;
     }
 
     public boolean isHolidayEnabled() {
@@ -132,5 +143,13 @@ public class HolidayDetailDTO {
      */
     public boolean isDownPaymentIncludesInterest() {
         return this.downPaymentIncludesInterest;
+    }
+
+    /**
+     * True when the "interest-month-is-four-weeks" configuration is enabled: on flat-interest loans with a monthly rate
+     * that repay weekly or every N days, a month counts as 4 weeks (20% per month on 8 weeks = 40%).
+     */
+    public boolean isInterestMonthIsFourWeeks() {
+        return this.interestMonthIsFourWeeks;
     }
 }

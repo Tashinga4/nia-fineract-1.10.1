@@ -164,4 +164,5 @@
     <include file="parts/0142_add_configuration_down_payment_spread_remaining_principal.xml" relativeToChangelogFile="true" />
     <include file="parts/0143_add_configuration_even_installment_rounding.xml" relativeToChangelogFile="true" />
     <include file="parts/0144_add_configuration_down_payment_includes_interest.xml" relativeToChangelogFile="true" />
+    <include file="parts/0145_add_configuration_interest_month_is_four_weeks.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

@@ -136,6 +136,13 @@ public class ConfigurationDomainServiceJpa implements ConfigurationDomainService
     }
 
     @Override
+    public boolean isInterestMonthIsFourWeeksEnabled() {
+        final String interestMonthIsFourWeeksConfigurationProperty = "interest-month-is-four-weeks";
+        final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(interestMonthIsFourWeeksConfigurationProperty);
+        return property.isEnabled();
+    }
+
+    @Override
     public boolean allowTransactionsOnHolidayEnabled() {
         final String allowTransactionsOnHolidayProperty = "allow-transactions-on-holiday";
         final GlobalConfigurationPropertyData property = getGlobalConfigurationPropertyData(allowTransactionsOnHolidayProperty);

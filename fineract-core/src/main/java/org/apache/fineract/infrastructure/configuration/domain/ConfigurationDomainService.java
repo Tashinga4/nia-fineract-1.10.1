@@ -41,6 +41,8 @@ public interface ConfigurationDomainService {
 
     boolean isDownPaymentIncludesInterestEnabled();
 
+    boolean isInterestMonthIsFourWeeksEnabled();
+
     boolean allowTransactionsOnHolidayEnabled();
 
     boolean allowTransactionsOnNonWorkingDayEnabled();

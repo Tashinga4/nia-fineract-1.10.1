@@ -466,7 +466,8 @@ public class LoanScheduleAssembler {
                 this.configurationDomainService.isRepaymentStepsInWorkingDaysEnabled(),
                 this.configurationDomainService.isDownPaymentSpreadRemainingPrincipalEnabled(),
                 this.configurationDomainService.isEvenInstallmentRoundingEnabled(),
-                this.configurationDomainService.isDownPaymentIncludesInterestEnabled());
+                this.configurationDomainService.isDownPaymentIncludesInterestEnabled(),
+                this.configurationDomainService.isInterestMonthIsFourWeeksEnabled());
         final boolean isInterestToBeRecoveredFirstWhenGreaterThanEMI = this.configurationDomainService
                 .isInterestToBeRecoveredFirstWhenGreaterThanEMI();
         final boolean isPrincipalCompoundingDisabledForOverdueLoans = this.configurationDomainService

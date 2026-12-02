@@ -27,6 +27,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.MathUtil;
@@ -726,6 +728,11 @@ public final class LoanApplicationTerms {
 
         final BigDecimal divisor = BigDecimal.valueOf(Double.parseDouble("100.0"));
 
+        // Nia "interest-month-is-four-weeks": a monthly rate counts 4 weeks as one month (20% per month on 8 weeks = 40%)
+        if (isInterestMonthIsFourWeeks()) {
+            return this.interestRatePerPeriod.multiply(loanTermInWeeks(mc), mc).divide(divisor.multiply(BigDecimal.valueOf(4)), mc);
+        }
+
         final long loanTermPeriodsInOneYear = calculatePeriodsInOneYear(calculator);
         final BigDecimal loanTermPeriodsInYearBigDecimal = BigDecimal.valueOf(loanTermPeriodsInOneYear);
 
@@ -733,6 +740,50 @@ public final class LoanApplicationTerms {
 
         return this.annualNominalInterestRate.divide(loanTermPeriodsInYearBigDecimal, mc).divide(divisor, mc)
                 .multiply(loanTermFrequencyBigDecimal);
+    }
+
+    /**
+     * Nia "interest-month-is-four-weeks": flat interest at a monthly rate on a loan repaying weekly or every N days,
+     * charged per repayment period (no partial periods).
+     */
+    public boolean isInterestMonthIsFourWeeks() {
+        return this.holidayDetailDTO != null && this.holidayDetailDTO.isInterestMonthIsFourWeeks()
+                && this.interestMethod == InterestMethod.FLAT && this.interestRatePeriodFrequencyType == PeriodFrequencyType.MONTHS
+                && (this.repaymentPeriodFrequencyType == PeriodFrequencyType.WEEKS
+                        || this.repaymentPeriodFrequencyType == PeriodFrequencyType.DAYS)
+                && this.interestCalculationPeriodMethod == InterestCalculationPeriodMethod.SAME_AS_REPAYMENT_PERIOD
+                && !this.allowPartialPeriodInterestCalcualtion;
+    }
+
+    /**
+     * Length of the loan in weeks: repayments x repayment step. Daily steps count in working days when
+     * "repayment-steps-in-working-days" is enabled (every 3 days with Monday-Saturday working = half a week).
+     */
+    private BigDecimal loanTermInWeeks(final MathContext mc) {
+        final BigDecimal steps = BigDecimal.valueOf((long) this.numberOfRepayments * this.repaymentEvery);
+        if (this.repaymentPeriodFrequencyType == PeriodFrequencyType.WEEKS) {
+            return steps;
+        }
+        int daysPerWeek = 7;
+        if (this.holidayDetailDTO.isRepaymentStepsInWorkingDays()) {
+            daysPerWeek = workingDaysPerWeek();
+        }
+        return steps.divide(BigDecimal.valueOf(daysPerWeek), mc);
+    }
+
+    private int workingDaysPerWeek() {
+        final String recurrence = this.holidayDetailDTO.getWorkingDays() == null ? null
+                : this.holidayDetailDTO.getWorkingDays().getRecurrence();
+        if (recurrence != null) {
+            final Matcher byDay = Pattern.compile("BYDAY=([A-Z,]+)").matcher(recurrence.toUpperCase());
+            if (byDay.find()) {
+                final int days = byDay.group(1).split(",").length;
+                if (days > 0 && days <= 7) {
+                    return days;
+                }
+            }
+        }
+        return 7;
     }
 
     private BigDecimal calculatePeriodsInLoanTerm() {
