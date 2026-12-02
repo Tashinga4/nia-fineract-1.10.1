@@ -2968,12 +2968,15 @@ public class Loan extends AbstractAuditableWithUTCDateTimeCustom {
         }
         Money downPaymentMoney = Money.of(getCurrency(),
                 MathUtil.percentageOf(disbursementTransaction.getAmount(), disbursedAmountPercentageForDownPayment, 19));
-        // Nia down-payment-includes-interest: the down-payment installment also carries interest
+        // Nia: on a single-disbursement loan collect exactly what the down-payment installment asks for - its principal
+        // as rounded by the schedule (installment multiple) plus its interest (down-payment-includes-interest)
         if (!isMultiDisburmentLoan()) {
-            final Money downPaymentInterest = getRepaymentScheduleInstallments().stream()
-                    .filter(LoanRepaymentScheduleInstallment::isDownPayment).findFirst()
-                    .map(i -> i.getInterestCharged(getCurrency())).orElse(Money.zero(getCurrency()));
-            downPaymentMoney = downPaymentMoney.plus(downPaymentInterest);
+            final LoanRepaymentScheduleInstallment downPaymentInstallment = getRepaymentScheduleInstallments().stream()
+                    .filter(LoanRepaymentScheduleInstallment::isDownPayment).findFirst().orElse(null);
+            if (downPaymentInstallment != null) {
+                downPaymentMoney = downPaymentInstallment.getPrincipal(getCurrency())
+                        .plus(downPaymentInstallment.getInterestCharged(getCurrency()));
+            }
         }
 
         Money adjustedDownPaymentMoney = switch (getLoanProductRelatedDetail().getLoanScheduleType()) {
